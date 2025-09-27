@@ -3,18 +3,20 @@ const bodyParser = require("body-parser");
 const admin = require("firebase-admin");
 const cors = require("cors");
 
-// Initialize Firebase Admin with service account
-const serviceAccount = require("./serviceAccountKey.json");
-
+// ✅ Initialize Firebase Admin with environment variables
 admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
+  credential: admin.credential.cert({
+    projectId: process.env.FIREBASE_PROJECT_ID,
+    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+    privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+  }),
 });
 
 const db = admin.firestore();
 const app = express();
 
 // Middleware
-app.use(cors());
+app.use(cors()); // Allow all origins
 app.use(bodyParser.json());
 
 // ✅ Send notification to all users with fcmToken in concurrent chunks
@@ -38,7 +40,7 @@ app.post("/send-post-notification", async (req, res) => {
       return res.json({ success: false, message: "No FCM tokens found" });
     }
 
-    // Split tokens into chunks (e.g., 500 per batch)
+    // Split tokens into chunks (500 per batch)
     const chunkSize = 500;
     const allResults = [];
 
@@ -99,7 +101,7 @@ app.post("/send-notification", async (req, res) => {
 });
 
 // Start server
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
+  console.log(`🚀 Server running on port ${PORT}`);
 });
