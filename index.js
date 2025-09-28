@@ -1,14 +1,16 @@
+
 const express = require("express");
 const bodyParser = require("body-parser");
 const admin = require("firebase-admin");
 const cors = require("cors");
 
-// ✅ Initialize Firebase Admin with environment variables
+// ✅ Initialize Firebase Admin with environment variables (no JSON file)
 admin.initializeApp({
   credential: admin.credential.cert({
-    projectId: process.env.FIREBASE_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-    privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+    projectId: process.env.GOOGLE_PROJECT_ID,
+    clientEmail: process.env.GOOGLE_CLIENT_EMAIL,
+    // Replace escaped \n with real newlines
+    privateKey: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
   }),
 });
 
@@ -16,7 +18,7 @@ const db = admin.firestore();
 const app = express();
 
 // Middleware
-app.use(cors()); // Allow all origins
+app.use(cors());
 app.use(bodyParser.json());
 
 // ✅ Send notification to all users with fcmToken in concurrent chunks
@@ -40,7 +42,7 @@ app.post("/send-post-notification", async (req, res) => {
       return res.json({ success: false, message: "No FCM tokens found" });
     }
 
-    // Split tokens into chunks (500 per batch)
+    // Split tokens into chunks (e.g., 500 per batch)
     const chunkSize = 500;
     const allResults = [];
 
@@ -54,7 +56,8 @@ app.post("/send-post-notification", async (req, res) => {
           data: data || {},
           token,
         };
-        return admin.messaging()
+        return admin
+          .messaging()
           .send(message)
           .then((response) => ({ token, success: true, response }))
           .catch((error) => ({ token, success: false, error: error.message }));
@@ -100,8 +103,9 @@ app.post("/send-notification", async (req, res) => {
   }
 });
 
-// Start server
+// ✅ Use dynamic port for Vercel or local (fallback to 5000)
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
 });
+
