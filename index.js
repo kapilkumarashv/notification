@@ -1,18 +1,19 @@
-
 const express = require("express");
 const bodyParser = require("body-parser");
 const admin = require("firebase-admin");
 const cors = require("cors");
 
 // ✅ Initialize Firebase Admin with environment variables (no JSON file)
-admin.initializeApp({
-  credential: admin.credential.cert({
-    projectId: process.env.GOOGLE_PROJECT_ID,
-    clientEmail: process.env.GOOGLE_CLIENT_EMAIL,
-    // Replace escaped \n with real newlines
-    privateKey: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-  }),
-});
+if (!admin.apps.length) {
+  admin.initializeApp({
+    credential: admin.credential.cert({
+      projectId: process.env.GOOGLE_PROJECT_ID,
+      clientEmail: process.env.GOOGLE_CLIENT_EMAIL,
+      // Replace escaped \n with real newlines
+      privateKey: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+    }),
+  });
+}
 
 const db = admin.firestore();
 const app = express();
@@ -20,6 +21,11 @@ const app = express();
 // Middleware
 app.use(cors());
 app.use(bodyParser.json());
+
+// ✅ Root route for testing
+app.get("/", (req, res) => {
+  res.send("🚀 Server is running. Use /send-notification or /send-post-notification.");
+});
 
 // ✅ Send notification to all users with fcmToken in concurrent chunks
 app.post("/send-post-notification", async (req, res) => {
@@ -42,7 +48,7 @@ app.post("/send-post-notification", async (req, res) => {
       return res.json({ success: false, message: "No FCM tokens found" });
     }
 
-    // Split tokens into chunks (e.g., 500 per batch)
+    // Split tokens into chunks (500 per batch)
     const chunkSize = 500;
     const allResults = [];
 
@@ -103,9 +109,13 @@ app.post("/send-notification", async (req, res) => {
   }
 });
 
-// ✅ Use dynamic port for Vercel or local (fallback to 5000)
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-});
+// ✅ Local testing
+if (process.env.NODE_ENV !== "production") {
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, () => {
+    console.log(`🚀 Server running locally on http://localhost:${PORT}`);
+  });
+}
 
+// ✅ Export app for Vercel
+module.exports = app;
